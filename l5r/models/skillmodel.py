@@ -130,12 +130,13 @@ class SkillTableViewModel(QtCore.QAbstractTableModel):
         itm.skill_id = sk.id
         itm.name = sk.name
 
-        trait = api.data.get_trait_or_ring(sk.trait)
+        trait_id = api.character.skills.get_skill_trait(sk.id)
+        trait = api.data.get_trait_or_ring(trait_id)
 
         if trait:
             itm.trait = trait.text
         else:
-            itm.trait = sk.trait
+            itm.trait = trait_id
 
         return itm
 

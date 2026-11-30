@@ -237,6 +237,9 @@ class AdvancedPcModel(object):
         self.pack_refs = []
         self.modifiers = []
         self.properties = {}
+        # skill id -> trait id chosen for skills whose datapack trait is
+        # "varies" (e.g. Craft skills). See api.character.skills.
+        self.skill_traits = {}
 
     def load_default(self):
         pass

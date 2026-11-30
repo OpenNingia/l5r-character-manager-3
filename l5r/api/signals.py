@@ -42,6 +42,9 @@ class _ModelBus(QObject):
     # wounds +/- click from re-projecting the whole sheet (weapons, skills,
     # spells, ...), which is pure waste.
     wounds_changed = Signal()
+    # Narrow "a skill's governing trait was picked" event (variable-trait
+    # skills such as Crafts, issue #487). Only the skills slice reads it.
+    skill_traits_changed = Signal()
 
 
 _BUS = None
