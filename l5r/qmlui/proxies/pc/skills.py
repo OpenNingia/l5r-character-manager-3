@@ -53,6 +53,7 @@ class SkillsMixin:
     def _wire_skills(self, bus):
         bus.character_refreshed.connect(self._on_character_refreshed_skills)
         bus.model_replaced.connect(self._on_model_replaced_skills)
+        bus.skill_traits_changed.connect(self._on_character_refreshed_skills)
 
     def _on_character_refreshed_skills(self):
         invalidate(self, "skills")
@@ -75,10 +76,14 @@ class SkillsMixin:
             if not sk:
                 continue
 
+            # Effective governing trait: the datapack one, or for
+            # variable-trait skills (Crafts, #487) the player's pick.
+            trait_id = api.character.skills.get_skill_trait(sid)
+            trait_variable = api.character.skills.has_variable_trait(sid)
             # Trait display label: prefer the localised DAL row so the
             # row's small-caps caption matches the rest of the sheet.
-            trait_row = api.data.get_trait_or_ring(sk.trait)
-            trait_label = trait_row.text if trait_row else (sk.trait or "")
+            trait_row = api.data.get_trait_or_ring(trait_id)
+            trait_label = trait_row.text if trait_row else (trait_id or "")
 
             rank = api.character.skills.get_skill_rank(sid)
             base_pool = api.rules.calculate_base_skill_roll(pc, sk)
@@ -96,7 +101,9 @@ class SkillsMixin:
                 "name":        sk.name,
                 "rank":        int(rank),
                 "trait":       trait_label,
-                "ringKey":     _ring_key_for_trait(sk.trait),
+                "traitId":     trait_id,
+                "traitVariable": bool(trait_variable),
+                "ringKey":     _ring_key_for_trait(trait_id),
                 "baseRoll":    str(base_pool),
                 "modRoll":     str(mod_pool),
                 "isSchool":    bool(api.character.skills.is_starter(sid)),

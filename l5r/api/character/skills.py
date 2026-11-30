@@ -21,6 +21,7 @@ from l5r.models import SkillAdv
 
 import l5r.api.data.schools
 import l5r.api.data.skills
+import l5r.api.signals
 
 from l5r.api import get_context
 from l5r.util import log
@@ -105,6 +106,74 @@ def get_skill_rank(skill_id):
         sk_rank_ += 1
 
     return sk_rank_
+
+
+# Skills whose governing trait depends on the task at hand (every Craft
+# skill in the core book) are tagged trait="varies" in the datapack. The
+# player picks the trait per character (issue #487); until then the roll
+# falls back to Intelligence.
+VARIABLE_TRAIT = 'varies'
+DEFAULT_VARIABLE_TRAIT = 'intelligence'
+
+
+def is_valid_skill_trait(trait_id):
+    """True if `trait_id` can govern a skill roll (a trait or void)."""
+    if not trait_id:
+        return False
+    return trait_id == 'void' or l5r.models.attrib_from_name(trait_id) >= 0
+
+
+def has_variable_trait(skill_id):
+    """True if the skill's governing trait is not fixed by the datapack."""
+    skill_ = api.data.skills.get(skill_id)
+    if not skill_:
+        return False
+    return not is_valid_skill_trait(skill_.trait)
+
+
+def get_chosen_skill_trait(skill_id):
+    """The trait the player picked for a variable-trait skill, or None."""
+    pc = get_context().pc
+    if not pc:
+        return None
+    chosen_ = (getattr(pc, 'skill_traits', None) or {}).get(skill_id)
+    return chosen_ if is_valid_skill_trait(chosen_) else None
+
+
+def get_skill_trait(skill_id):
+    """The trait id governing rolls for `skill_id`: the datapack trait,
+    or for variable-trait skills the player's choice (Intelligence by
+    default). Always returns a valid trait id or 'void'."""
+    skill_ = api.data.skills.get(skill_id)
+    if skill_ and is_valid_skill_trait(skill_.trait):
+        return skill_.trait
+    return get_chosen_skill_trait(skill_id) or DEFAULT_VARIABLE_TRAIT
+
+
+def set_skill_trait(skill_id, trait_id):
+    """Pick the governing trait of a variable-trait skill. A falsy
+    `trait_id` clears the choice (back to the default). Returns True on
+    success, False if the skill's trait is fixed or the trait is unknown."""
+    pc = get_context().pc
+    if not pc or not has_variable_trait(skill_id):
+        return False
+    if trait_id and not is_valid_skill_trait(trait_id):
+        log.api.error(u"set_skill_trait: invalid trait %r", trait_id)
+        return False
+
+    traits_ = dict(getattr(pc, 'skill_traits', None) or {})
+    if trait_id:
+        if traits_.get(skill_id) == trait_id:
+            return True
+        traits_[skill_id] = trait_id
+    else:
+        if skill_id not in traits_:
+            return True
+        del traits_[skill_id]
+    pc.skill_traits = traits_
+    api.character.set_dirty_flag(True)
+    l5r.api.signals.bus().skill_traits_changed.emit()
+    return True
 
 
 def get_skill_emphases(skill_id):

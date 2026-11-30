@@ -997,6 +997,26 @@ class AppController(QObject):
             return
         api.character.notify_character_refreshed()
 
+    @Slot(result="QVariantList")
+    def skillTraitChoices(self):
+        """Traits a variable-trait skill (e.g. Crafts, #487) can be
+        rolled with: the eight traits plus Void, localised."""
+        out = []
+        for tid in ("stamina", "willpower", "reflexes", "awareness",
+                    "strength", "perception", "agility", "intelligence",
+                    "void"):
+            row = api.data.get_trait_or_ring(tid)
+            out.append({"id": tid, "label": row.text if row else tid})
+        return out
+
+    @Slot(str, str)
+    def setSkillTrait(self, skill_id, trait_id):
+        """Pick the governing trait of a variable-trait skill. Emits the
+        narrow skill_traits_changed bus signal (skills slice only)."""
+        if not skill_id:
+            return
+        api.character.skills.set_skill_trait(skill_id, trait_id or None)
+
     @Slot(str, str)
     def buySkillEmphasis(self, skill_id, text):
         """Add an emphasis to `skill_id`. Emphases cost a flat 2 XP

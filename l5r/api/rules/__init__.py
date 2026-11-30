@@ -321,7 +321,7 @@ def calculate_base_skill_roll(pc, skill):
     # as xky where x is skill value + trait value
     # and y is trait
 
-    trait = skill.trait
+    trait = api.character.skills.get_skill_trait(skill.id)
     trait_value = api.character.modified_trait_rank(trait)
     skill_value = api.character.skills.get_skill_rank(skill.id)
 

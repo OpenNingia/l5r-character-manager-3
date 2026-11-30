@@ -23,6 +23,8 @@
 //     name        : string
 //     rank        : int     (1..10)
 //     trait       : string  (localised display name; used in caption)
+//     traitId     : string  effective trait id (player's pick if variable)
+//     traitVariable : bool  datapack trait is "varies" -> trait picker
 //     ringKey     : "earth" | "air" | "water" | "fire" | "void"
 //     baseRoll    : "3k2"   (L5R roll-and-keep notation)
 //     modRoll     : "3k2"   (post-modifier; falls back to baseRoll)
@@ -35,6 +37,8 @@
 //   buySkillRank(id)
 //   buySkillEmphasis(id, text)
 //   availableSkillsToBuy() -> [{id, name, category, trait}, ...]
+//   skillTraitChoices() -> [{id, label}, ...]
+//   setSkillTrait(id, traitId)
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -73,6 +77,36 @@ ColumnLayout {
             "key": "void",
             "label": qsTr("Void")
         }]
+
+    // ---- Variable-trait picker (#487) --------------------------------
+    // One shared menu for every row whose datapack trait is "varies"
+    // (Craft skills): the player picks the trait the roll keeps.
+    function _openTraitMenu(anchorItem, row) {
+        traitMenu.skillId = row.id;
+        traitMenu.currentTrait = row.traitId || "";
+        traitMenu.choices = appCtrl ? appCtrl.skillTraitChoices() : [];
+        traitMenu.popup(anchorItem, 0, anchorItem.height);
+    }
+
+    Widgets.L5RMenu {
+        id: traitMenu
+        property string skillId: ""
+        property string currentTrait: ""
+        property var choices: []
+
+        Instantiator {
+            model: traitMenu.choices
+            delegate: Widgets.L5RMenuItem {
+                text: modelData.label
+                checkable: true
+                checked: modelData.id === traitMenu.currentTrait
+                onTriggered: if (appCtrl)
+                    appCtrl.setSkillTrait(traitMenu.skillId, modelData.id)
+            }
+            onObjectAdded: (index, object) => traitMenu.insertItem(index, object)
+            onObjectRemoved: (index, object) => traitMenu.removeItem(object)
+        }
+    }
 
     // Id of the currently-expanded skill, or "" for none. A single
     // id (not per-row toggles) so opening a new row collapses the
@@ -515,15 +549,31 @@ ColumnLayout {
                     }
                 }
 
+                // Governing trait. Variable-trait skills (Crafts, #487)
+                // get a caret and open the trait picker on click.
                 Label {
-                    text: (rowItem.row.trait || "").toUpperCase()
+                    id: traitLabel
+                    readonly property bool _pickable: rowItem.row.traitVariable === true
+                    text: (rowItem.row.trait || "").toUpperCase() + (_pickable ? " ▾" : "")
                     color: rowItem.ringColor
-                    opacity: 0.85
+                    opacity: _pickable && traitHover.hovered ? 1.0 : 0.85
                     font.family: Theme.fontDisplay
                     font.pixelSize: Theme.fsCaption
                     font.letterSpacing: 1.4
+                    font.underline: _pickable && traitHover.hovered
                     Layout.preferredWidth: 100
                     elide: Text.ElideRight
+                    HoverHandler {
+                        id: traitHover
+                        enabled: traitLabel._pickable
+                        cursorShape: section._canEdit ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    }
+                    TapHandler {
+                        enabled: traitLabel._pickable && section._canEdit
+                        onTapped: section._openTraitMenu(traitLabel, rowItem.row)
+                    }
+                    ToolTip.visible: _pickable && traitHover.hovered
+                    ToolTip.text: qsTr("The trait for this skill varies with the task: click to choose it")
                 }
 
                 // Emphasis pills + "buy emphasis" trigger.

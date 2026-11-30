@@ -49,6 +49,7 @@ def default(self, obj):
 | `properties` | object(string→string) | `{}` | Open map of personal info. Canonical keys: `sex`, `age`, `height`, `weight`, `hair`, `eyes`, `father`, `mother`, `brothers`, `sisters`, `marsta`, `spouse`, `childr`. Any custom key may also appear. No schema; treat all values as plain strings. |
 | `extra_notes` | string | `""` | Free-form character notes — **rich-text HTML** (Qt rich text), not plain text. |
 | `pack_refs` | array(object) | `[]` | Datapacks loaded when the file was saved. Each: `{ "id": str, "name": str, "version": str }`. Use to warn if a required datapack is missing. |
+| `skill_traits` | object(string→string) | `{}` | Optional (absent in older saves). Skill id → trait id chosen for skills whose datapack trait is `"varies"` (e.g. Crafts). The skill roll keeps that trait; with no entry, use `intelligence`. Skills with a fixed datapack trait never appear here. |
 
 ### 2.2 Traits, rings, void — **read the advancements, not these fields**
 
